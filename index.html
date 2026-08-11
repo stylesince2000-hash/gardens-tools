@@ -84,6 +84,7 @@
   .wc-body{display:block; margin-top:14px;}
   .wc-amount{font-size:18px; font-weight:700;}
   .wc-memo{font-size:14px; opacity:.9; margin-top:8px; white-space:pre-wrap; word-break:break-word;}
+  .wc-updated{font-size:12px; opacity:.72; margin-top:8px;}
   .wc-actions{display:flex; gap:10px; margin-top:16px;}
   .wc-actions button{border:none; border-radius:9px; padding:9px 16px; font-size:14px;
     background:rgba(255,255,255,.22); color:#fff; cursor:pointer;}
@@ -376,6 +377,7 @@ function fmtDT(ms){
   const d = new Date(ms), p = n=>String(n).padStart(2,"0");
   return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+function fmtDate(ms){ if(!ms) return ""; const d=new Date(ms), p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())}`; }
 function renderCounter(){ ctNum.textContent = state.counter.value; ctWhen.textContent = "更新日時：" + fmtDT(state.counter.updated); }
 function bump(n){ const v=state.counter.value+n; if(v<0) return; state.counter.value=v; state.counter.updated=Date.now(); save(); renderCounter(); }
 document.getElementById("ctPlus").addEventListener("click", ()=>bump(1));
@@ -784,6 +786,7 @@ function renderCards(){
     const body=document.createElement("div"); body.className="wc-body";
     if(c.amount){ const am=document.createElement("div"); am.className="wc-amount"; am.textContent="金額："+fmtAmount(c.amount); body.appendChild(am); }
     if(c.memo){ const mm=document.createElement("div"); mm.className="wc-memo"; mm.textContent=c.memo; body.appendChild(mm); }
+    if(c.updated){ const up=document.createElement("div"); up.className="wc-updated"; up.textContent="最終更新："+fmtDate(c.updated); body.appendChild(up); }
     const acts=document.createElement("div"); acts.className="wc-actions";
     const ed=document.createElement("button"); ed.textContent="編集"; ed.addEventListener("click",ev=>{ev.stopPropagation(); openCardDlg(c.id);});
     const de=document.createElement("button"); de.textContent="削除"; de.addEventListener("click",ev=>{ev.stopPropagation();
@@ -825,8 +828,8 @@ cardMask.addEventListener("click", e=>{ if(e.target===cardMask) closeCardDlg(); 
 document.getElementById("cardOk").addEventListener("click", ()=>{
   const company=cCompany.value.trim(), item=cItem.value.trim(), amount=cAmount.value.trim(), memo=cMemo.value.trim();
   if(!company && !item && !amount && !memo) return;
-  if(cardEditId){ const c=state.cards.find(x=>x.id===cardEditId); if(c){ c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; } }
-  else { const c={id:uid(), company, item, amount, memo, color:cardColor}; state.cards.push(c); }
+  if(cardEditId){ const c=state.cards.find(x=>x.id===cardEditId); if(c){ c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; c.updated=Date.now(); } }
+  else { const c={id:uid(), company, item, amount, memo, color:cardColor, updated:Date.now()}; state.cards.push(c); }
   save(); renderCards(); closeCardDlg();
 });
 
@@ -839,7 +842,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="13";
+const APP_VERSION="14";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
