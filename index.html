@@ -135,7 +135,11 @@
   .imgbtn{border:none; border-radius:8px; padding:9px 13px; font-size:14px; background:var(--bg); color:var(--blue); cursor:pointer;}
   .imgbtn.del{color:var(--red);}
   .wc-img{width:100%; max-height:170px; object-fit:cover; border-radius:10px; margin-bottom:10px; display:block;}
-  .hist-thumb{width:52px; height:52px; border-radius:8px; object-fit:cover; flex:0 0 auto;}
+  .hist-thumb{width:52px; height:52px; border-radius:8px; object-fit:cover; flex:0 0 auto; cursor:zoom-in;}
+  .wc-img{cursor:zoom-in;}
+  .lightbox{position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; padding:14px;}
+  .lightbox.show{display:flex;}
+  .lightbox img{max-width:100%; max-height:100%; object-fit:contain; border-radius:6px;}
   .dlg-btns{display:flex;gap:10px;margin-top:8px;}
   .dlg-btns button{flex:1;border:none;border-radius:10px;padding:12px;font-size:16px;cursor:pointer;}
   .btn-cancel{background:var(--bg);color:var(--ink);}
@@ -331,6 +335,8 @@
     <button class="sheet-cancel" id="sheetCancel">キャンセル</button>
   </div>
 </div>
+
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt=""></div>
 
 <script>
 "use strict";
@@ -866,7 +872,7 @@ function renderCards(){
     const ti=document.createElement("div"); ti.className="wc-title"; ti.textContent=c.item||"（品名なし）";
     head.appendChild(co); head.appendChild(ti);
     const body=document.createElement("div"); body.className="wc-body";
-    if(c.image){ const im=document.createElement("img"); im.className="wc-img"; im.src=c.image; im.alt=""; body.appendChild(im); }
+    if(c.image){ const im=document.createElement("img"); im.className="wc-img"; im.src=c.image; im.alt=""; im.addEventListener("click",ev=>{ev.stopPropagation(); openLightbox(c.image);}); body.appendChild(im); }
     if(c.amount){ const am=document.createElement("div"); am.className="wc-amount"; am.textContent="金額："+fmtAmount(c.amount); body.appendChild(am); }
     if(c.memo){ const mm=document.createElement("div"); mm.className="wc-memo"; mm.textContent=c.memo; body.appendChild(mm); }
     if(c.updated){ const up=document.createElement("div"); up.className="wc-updated"; up.textContent="配達日："+fmtDate(c.updated)+"（"+daysSince(c.updated)+"日目）"; body.appendChild(up); }
@@ -909,6 +915,9 @@ CARD_COLORS.forEach(col=>{
 function paintSwatches(){ cSwatches.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x.dataset.col===cardColor)); }
 /* image pickers (used by both the card dialog and the history dialog) */
 function showImgPrev(prevEl, data){ if(data){ prevEl.src=data; prevEl.classList.add("show"); } else { prevEl.src=""; prevEl.classList.remove("show"); } }
+const lightbox=document.getElementById("lightbox"), lightboxImg=document.getElementById("lightboxImg");
+function openLightbox(src){ if(!src) return; lightboxImg.src=src; lightbox.classList.add("show"); }
+lightbox.addEventListener("click", ()=>{ lightbox.classList.remove("show"); lightboxImg.src=""; });
 function setupImg(fileEl, pickBtn, clearBtn, prevEl, onChange){
   pickBtn.addEventListener("click", ()=>fileEl.click());
   fileEl.addEventListener("change", ()=>{ const f=fileEl.files&&fileEl.files[0]; if(!f) return;
@@ -918,6 +927,7 @@ function setupImg(fileEl, pickBtn, clearBtn, prevEl, onChange){
 let cImgData=null;
 const cImgPreview=document.getElementById("cImgPreview");
 setupImg(document.getElementById("cImgFile"), document.getElementById("cImgPick"), document.getElementById("cImgClear"), cImgPreview, v=>cImgData=v);
+cImgPreview.style.cursor="zoom-in"; cImgPreview.addEventListener("click", ()=>openLightbox(cImgData));
 function openCardDlg(id){
   cardEditId=id||null;
   const c=id? state.cards.find(x=>x.id===id) : null;
@@ -945,7 +955,7 @@ function histCard(){ return state.cards.find(x=>x.id===histCardId); }
 function makeHistRow(r, idx){
   const row=document.createElement("div"); row.className="row";
   const cell=document.createElement("div"); cell.className="cell"; cell.style.alignItems="flex-start"; cell.style.gap="12px";
-  if(r.image){ const th=document.createElement("img"); th.className="hist-thumb"; th.src=r.image; th.alt=""; cell.appendChild(th); }
+  if(r.image){ const th=document.createElement("img"); th.className="hist-thumb"; th.src=r.image; th.alt=""; th.addEventListener("click",ev=>{ev.stopPropagation(); openLightbox(r.image);}); cell.appendChild(th); }
   const col=document.createElement("div"); col.style.flex="1"; col.style.minWidth="0";
   const d=document.createElement("div"); d.className="hist-date"; d.textContent=(r.date?fmtDate(r.date):"日付なし")+(r.current?"（配達中/最新）":"");
   const m=document.createElement("div"); m.className="hist-main"; m.textContent=(r.item||"（品名なし）")+(r.amount?"　"+fmtAmount(r.amount):"");
@@ -982,6 +992,7 @@ const histAddMask=document.getElementById("histAddMask");
 let histEditIndex=-1, hImgData=null;
 const hImgPreview=document.getElementById("hImgPreview");
 setupImg(document.getElementById("hImgFile"), document.getElementById("hImgPick"), document.getElementById("hImgClear"), hImgPreview, v=>hImgData=v);
+hImgPreview.style.cursor="zoom-in"; hImgPreview.addEventListener("click", ()=>openLightbox(hImgData));
 function openHistAdd(index){
   const c=histCard(); if(!c) return; c.history=c.history||[];
   histEditIndex = (index==null? -1 : index);
@@ -1041,7 +1052,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="19";
+const APP_VERSION="20";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
