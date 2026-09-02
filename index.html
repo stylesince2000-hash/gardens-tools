@@ -266,6 +266,8 @@
     <div class="field"><input id="cItem" placeholder="品名（プラン名など）" enterkeyhint="next"><button type="button" class="clear-x" data-for="cItem" aria-label="消去">×</button></div>
     <div class="field"><input id="cAmount" placeholder="金額（例：1480）" inputmode="numeric" enterkeyhint="next"><button type="button" class="clear-x" data-for="cAmount" aria-label="消去">×</button></div>
     <div class="field ta"><textarea id="cMemo" placeholder="メモ"></textarea><button type="button" class="clear-x" data-for="cMemo" aria-label="消去">×</button></div>
+    <label class="dlg-label">配達日（最終更新日）</label>
+    <div class="field"><input type="date" id="cDate"></div>
     <div class="swatches" id="cSwatches"></div>
     <div class="dlg-btns">
       <button class="btn-cancel" id="cardCancel">キャンセル</button>
@@ -848,7 +850,18 @@ attachGestures(cardStack, {
 const cardMask=document.getElementById("cardMask");
 const cCompany=document.getElementById("cCompany"), cItem=document.getElementById("cItem"),
       cAmount=document.getElementById("cAmount"), cMemo=document.getElementById("cMemo"),
-      cSwatches=document.getElementById("cSwatches");
+      cDate=document.getElementById("cDate"), cSwatches=document.getElementById("cSwatches");
+/* keep the card's headline = the newest-dated delivery (current + history stay consistent) */
+function normalizeCard(c){
+  c.history = (c.history||[]).filter(r=>r&&(r.item||r.amount||r.memo||r.date));
+  const cur={date:c.updated||null, item:c.item||"", amount:c.amount||"", memo:c.memo||""};
+  let all=((cur.item||cur.amount||cur.memo)?[cur]:[]).concat(c.history);
+  if(all.length===0){ c.history=[]; return; }
+  all.sort((a,b)=>(b.date||0)-(a.date||0));
+  const top=all[0];
+  c.item=top.item||""; c.amount=top.amount||""; c.memo=top.memo||""; c.updated=top.date||null;
+  c.history=all.slice(1);
+}
 let cardEditId=null, cardColor=CARD_COLORS[0];
 CARD_COLORS.forEach(col=>{
   const s=document.createElement("div"); s.className="sw"; s.style.background=col; s.dataset.col=col;
@@ -861,6 +874,7 @@ function openCardDlg(id){
   const c=id? state.cards.find(x=>x.id===id) : null;
   document.getElementById("cardDlgTitle").textContent = c? "サブスクを編集" : "サブスクを追加";
   cCompany.value=c?c.company:""; cItem.value=c?(c.item||""):""; cAmount.value=c?(c.amount||""):""; cMemo.value=c?(c.memo||""):"";
+  cDate.value = msToInputDate(c&&c.updated ? c.updated : Date.now());
   cardColor = c? (c.color||CARD_COLORS[0]) : CARD_COLORS[state.cards.length % CARD_COLORS.length];
   paintSwatches(); refreshClears(cardMask);
   cardMask.classList.add("show"); setTimeout(()=>cCompany.focus(),50);
@@ -904,7 +918,7 @@ function histRowMenu(idx){
   const c=histCard(); if(!c) return; const r=c.history[idx]; if(!r) return;
   showSheet((r.date?fmtDate(r.date):"")+" "+(r.item||""), [
     {label:"編集", fn:()=>openHistAdd(idx)},
-    {label:"削除", danger:true, fn:()=>{ c.history.splice(idx,1); save(); renderHist(); }}
+    {label:"削除", danger:true, fn:()=>{ c.history.splice(idx,1); normalizeCard(c); save(); renderHist(); renderCards(); }}
   ]);
 }
 document.getElementById("histBack").addEventListener("click", closeHist);
@@ -938,8 +952,8 @@ document.getElementById("histAddOk").addEventListener("click", ()=>{
   c.history=c.history||[];
   const entry={date, item, amount, memo};
   if(histEditIndex>=0) c.history[histEditIndex]=entry; else c.history.push(entry);
-  c.history.sort((a,b)=>(b.date||0)-(a.date||0));
-  save(); renderHist(); closeHistAdd();
+  normalizeCard(c);
+  save(); renderHist(); renderCards(); closeHistAdd();
 });
 function closeCardDlg(){ cardMask.classList.remove("show"); cardEditId=null; }
 document.getElementById("cardAdd").addEventListener("click", ()=>openCardDlg());
@@ -948,15 +962,17 @@ cardMask.addEventListener("click", e=>{ if(e.target===cardMask) closeCardDlg(); 
 document.getElementById("cardOk").addEventListener("click", ()=>{
   const company=cCompany.value.trim(), item=cItem.value.trim(), amount=cAmount.value.trim(), memo=cMemo.value.trim();
   if(!company && !item && !amount && !memo) return;
+  const date = inputDateToMs(cDate.value) || Date.now();
   if(cardEditId){ const c=state.cards.find(x=>x.id===cardEditId); if(c){
       const changed = (c.item||"")!==item || (c.amount||"")!==amount || (c.memo||"")!==memo;
       if(changed && (c.item||c.amount||c.memo)){
         c.history = c.history || [];
         c.history.unshift({date:c.updated||null, item:c.item||"", amount:c.amount||"", memo:c.memo||""});
       }
-      c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; c.updated=Date.now();
+      c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; c.updated=date;
+      normalizeCard(c);
     } }
-  else { const c={id:uid(), company, item, amount, memo, color:cardColor, updated:Date.now(), history:[]}; state.cards.push(c); }
+  else { const c={id:uid(), company, item, amount, memo, color:cardColor, updated:date, history:[]}; state.cards.push(c); }
   save(); renderCards(); closeCardDlg();
 });
 
@@ -969,7 +985,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="17";
+const APP_VERSION="18";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
