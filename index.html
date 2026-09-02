@@ -963,7 +963,9 @@ function makeHistRow(r, idx){
   if(r.memo){ const mm=document.createElement("div"); mm.className="hist-memo"; mm.textContent=r.memo; col.appendChild(mm); }
   cell.appendChild(col);
   row.appendChild(cell);
-  if(idx>=0){ row.style.cursor="pointer"; row.addEventListener("click", ()=>histRowMenu(idx)); }
+  row.style.cursor="pointer";
+  if(idx>=0) row.addEventListener("click", ()=>histRowMenu(idx));
+  else row.addEventListener("click", ()=>openCardDlg(histCardId)); // 現在（最新）はカード編集で上書き
   return row;
 }
 function renderHist(){
@@ -1031,16 +1033,12 @@ document.getElementById("cardOk").addEventListener("click", ()=>{
   if(!company && !item && !amount && !memo && !cImgData) return;
   const date = inputDateToMs(cDate.value) || Date.now();
   if(cardEditId){ const c=state.cards.find(x=>x.id===cardEditId); if(c){
-      const changed = (c.item||"")!==item || (c.amount||"")!==amount || (c.memo||"")!==memo || (c.image||null)!==(cImgData||null);
-      if(changed && (c.item||c.amount||c.memo||c.image)){
-        c.history = c.history || [];
-        c.history.unshift({date:c.updated||null, item:c.item||"", amount:c.amount||"", memo:c.memo||"", image:c.image||null});
-      }
+      /* 編集はその場で上書き（新しい配達を作らない）。新規配達は「履歴 → ＋」で追加する */
       c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; c.updated=date; c.image=cImgData||null;
       normalizeCard(c);
     } }
   else { const c={id:uid(), company, item, amount, memo, color:cardColor, updated:date, image:cImgData||null, history:[]}; state.cards.push(c); }
-  save(); renderCards(); closeCardDlg();
+  save(); renderCards(); if(histView.classList.contains("show")) renderHist(); closeCardDlg();
 });
 
 document.addEventListener("gesturestart", e=>e.preventDefault());
@@ -1052,7 +1050,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="20";
+const APP_VERSION="21";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
