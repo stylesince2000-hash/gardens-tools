@@ -378,6 +378,12 @@ function fmtDT(ms){
   return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function fmtDate(ms){ if(!ms) return ""; const d=new Date(ms), p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())}`; }
+function daysSince(ms){ // 更新日=1日目（カレンダー日数で計算）
+  const d=new Date(ms), n=new Date();
+  const a=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  const b=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  return Math.max(1, Math.round((b-a)/86400000)+1);
+}
 function renderCounter(){ ctNum.textContent = state.counter.value; ctWhen.textContent = "更新日時：" + fmtDT(state.counter.updated); }
 function bump(n){ const v=state.counter.value+n; if(v<0) return; state.counter.value=v; state.counter.updated=Date.now(); save(); renderCounter(); }
 document.getElementById("ctPlus").addEventListener("click", ()=>bump(1));
@@ -786,7 +792,7 @@ function renderCards(){
     const body=document.createElement("div"); body.className="wc-body";
     if(c.amount){ const am=document.createElement("div"); am.className="wc-amount"; am.textContent="金額："+fmtAmount(c.amount); body.appendChild(am); }
     if(c.memo){ const mm=document.createElement("div"); mm.className="wc-memo"; mm.textContent=c.memo; body.appendChild(mm); }
-    if(c.updated){ const up=document.createElement("div"); up.className="wc-updated"; up.textContent="最終更新："+fmtDate(c.updated); body.appendChild(up); }
+    if(c.updated){ const up=document.createElement("div"); up.className="wc-updated"; up.textContent="最終更新："+fmtDate(c.updated)+"（"+daysSince(c.updated)+"日目）"; body.appendChild(up); }
     const acts=document.createElement("div"); acts.className="wc-actions";
     const ed=document.createElement("button"); ed.textContent="編集"; ed.addEventListener("click",ev=>{ev.stopPropagation(); openCardDlg(c.id);});
     const de=document.createElement("button"); de.textContent="削除"; de.addEventListener("click",ev=>{ev.stopPropagation();
@@ -842,7 +848,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="14";
+const APP_VERSION="15";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
