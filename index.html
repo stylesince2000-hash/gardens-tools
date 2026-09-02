@@ -119,6 +119,15 @@
   .swatches{display:flex;gap:10px;margin:2px 0 14px;flex-wrap:wrap;}
   .sw{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent;}
   .sw.on{border-color:var(--ink);}
+  .field{position:relative; margin-bottom:10px;}
+  .field input, .field textarea{margin-bottom:0; padding-right:42px;}
+  .clear-x{position:absolute; right:9px; top:50%; transform:translateY(-50%); width:24px; height:24px; border-radius:50%;
+    background:#c7c7cc; color:#fff; border:none; font-size:16px; line-height:1; display:none; align-items:center; justify-content:center; cursor:pointer; padding:0;}
+  .field.ta .clear-x{top:14px; transform:none;}
+  .field.has .clear-x{display:flex;}
+  .hist-date{font-size:13px; color:var(--gray);}
+  .hist-main{font-size:17px; color:var(--ink); margin-top:2px;}
+  .hist-memo{font-size:14px; color:var(--gray); margin-top:3px; white-space:pre-wrap; word-break:break-word;}
   .dlg-btns{display:flex;gap:10px;margin-top:8px;}
   .dlg-btns button{flex:1;border:none;border-radius:10px;padding:12px;font-size:16px;cursor:pointer;}
   .btn-cancel{background:var(--bg);color:var(--ink);}
@@ -252,10 +261,10 @@
 <div class="mask" id="cardMask">
   <div class="dialog">
     <h3 id="cardDlgTitle">サブスクを追加</h3>
-    <input id="cCompany" placeholder="会社名" enterkeyhint="next">
-    <input id="cItem" placeholder="品名（プラン名など）" enterkeyhint="next">
-    <input id="cAmount" placeholder="金額（例：1480）" inputmode="numeric" enterkeyhint="next">
-    <textarea id="cMemo" placeholder="メモ"></textarea>
+    <div class="field"><input id="cCompany" placeholder="会社名" enterkeyhint="next"><button type="button" class="clear-x" data-for="cCompany" aria-label="消去">×</button></div>
+    <div class="field"><input id="cItem" placeholder="品名（プラン名など）" enterkeyhint="next"><button type="button" class="clear-x" data-for="cItem" aria-label="消去">×</button></div>
+    <div class="field"><input id="cAmount" placeholder="金額（例：1480）" inputmode="numeric" enterkeyhint="next"><button type="button" class="clear-x" data-for="cAmount" aria-label="消去">×</button></div>
+    <div class="field ta"><textarea id="cMemo" placeholder="メモ"></textarea><button type="button" class="clear-x" data-for="cMemo" aria-label="消去">×</button></div>
     <div class="swatches" id="cSwatches"></div>
     <div class="dlg-btns">
       <button class="btn-cancel" id="cardCancel">キャンセル</button>
@@ -263,6 +272,16 @@
     </div>
   </div>
 </div>
+
+<section id="histView" class="folderview">
+  <div class="fv-bar">
+    <button class="fv-back" id="histBack">‹ 戻る</button>
+    <div class="fv-title" id="histTitle">履歴</div>
+    <span style="width:44px"></span>
+  </div>
+  <div class="hint" style="text-align:center;">過去に持っていった記録（新しい順）</div>
+  <div class="fv-list-wrap"><div class="list" id="histList"></div></div>
+</section>
 
 <div class="sheet-mask" id="sheetMask">
   <div class="sheet">
@@ -362,7 +381,7 @@ function findLinkAnywhere(id){
 /* ---------- tabs ---------- */
 document.querySelectorAll(".tab").forEach(t=>{
   t.addEventListener("click", ()=>{
-    closeFolder();
+    closeFolder(); closeHist();
     const name = t.dataset.tab;
     document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on", x===t));
     document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", p.id==="tab-"+name));
@@ -794,10 +813,11 @@ function renderCards(){
     if(c.memo){ const mm=document.createElement("div"); mm.className="wc-memo"; mm.textContent=c.memo; body.appendChild(mm); }
     if(c.updated){ const up=document.createElement("div"); up.className="wc-updated"; up.textContent="最終更新："+fmtDate(c.updated)+"（"+daysSince(c.updated)+"日目）"; body.appendChild(up); }
     const acts=document.createElement("div"); acts.className="wc-actions";
+    const hi=document.createElement("button"); hi.textContent="履歴"; hi.addEventListener("click",ev=>{ev.stopPropagation(); openHist(c.id);});
     const ed=document.createElement("button"); ed.textContent="編集"; ed.addEventListener("click",ev=>{ev.stopPropagation(); openCardDlg(c.id);});
     const de=document.createElement("button"); de.textContent="削除"; de.addEventListener("click",ev=>{ev.stopPropagation();
       if(confirm("このサブスクを削除しますか？")){ state.cards=state.cards.filter(x=>x.id!==c.id); save(); renderCards(); } });
-    acts.appendChild(ed); acts.appendChild(de); body.appendChild(acts);
+    acts.appendChild(hi); acts.appendChild(ed); acts.appendChild(de); body.appendChild(acts);
     el.appendChild(head); el.appendChild(body);
     cardStack.appendChild(el);
   });
@@ -824,9 +844,38 @@ function openCardDlg(id){
   document.getElementById("cardDlgTitle").textContent = c? "サブスクを編集" : "サブスクを追加";
   cCompany.value=c?c.company:""; cItem.value=c?(c.item||""):""; cAmount.value=c?(c.amount||""):""; cMemo.value=c?(c.memo||""):"";
   cardColor = c? (c.color||CARD_COLORS[0]) : CARD_COLORS[state.cards.length % CARD_COLORS.length];
-  paintSwatches();
+  paintSwatches(); refreshClears();
   cardMask.classList.add("show"); setTimeout(()=>cCompany.focus(),50);
 }
+/* clear (×) buttons on the card dialog fields */
+function refreshClears(){ cardMask.querySelectorAll(".clear-x").forEach(b=>{ const el=document.getElementById(b.dataset.for); b.parentElement.classList.toggle("has", !!(el&&el.value)); }); }
+cardMask.querySelectorAll(".clear-x").forEach(btn=>{
+  const el=document.getElementById(btn.dataset.for);
+  el.addEventListener("input", ()=>btn.parentElement.classList.toggle("has", !!el.value));
+  btn.addEventListener("click", ()=>{ el.value=""; btn.parentElement.classList.remove("has"); el.focus(); });
+});
+/* history view */
+const histView=document.getElementById("histView"), histList=document.getElementById("histList"), histTitle=document.getElementById("histTitle");
+function openHist(id){
+  const c=state.cards.find(x=>x.id===id); if(!c) return;
+  histTitle.textContent=(c.company||"（会社名なし）")+"の履歴";
+  histList.innerHTML="";
+  const rows=[{date:c.updated, item:c.item, amount:c.amount, memo:c.memo, current:true}].concat(c.history||[]);
+  const hasAny=rows.some(r=>r.item||r.amount||r.memo);
+  if(!hasAny){ const e=document.createElement("div"); e.className="empty"; e.textContent="まだ記録がありません"; histList.appendChild(e); histView.classList.add("show"); return; }
+  rows.forEach(r=>{
+    const row=document.createElement("div"); row.className="row";
+    const cell=document.createElement("div"); cell.className="cell"; cell.style.flexDirection="column"; cell.style.alignItems="stretch"; cell.style.gap="0";
+    const d=document.createElement("div"); d.className="hist-date"; d.textContent=(r.date?fmtDate(r.date):"日付なし")+(r.current?"（現在）":"");
+    const m=document.createElement("div"); m.className="hist-main"; m.textContent=(r.item||"（品名なし）")+(r.amount?"　"+fmtAmount(r.amount):"");
+    cell.appendChild(d); cell.appendChild(m);
+    if(r.memo){ const mm=document.createElement("div"); mm.className="hist-memo"; mm.textContent=r.memo; cell.appendChild(mm); }
+    row.appendChild(cell); histList.appendChild(row);
+  });
+  histView.classList.add("show");
+}
+function closeHist(){ histView.classList.remove("show"); }
+document.getElementById("histBack").addEventListener("click", closeHist);
 function closeCardDlg(){ cardMask.classList.remove("show"); cardEditId=null; }
 document.getElementById("cardAdd").addEventListener("click", ()=>openCardDlg());
 document.getElementById("cardCancel").addEventListener("click", closeCardDlg);
@@ -834,8 +883,15 @@ cardMask.addEventListener("click", e=>{ if(e.target===cardMask) closeCardDlg(); 
 document.getElementById("cardOk").addEventListener("click", ()=>{
   const company=cCompany.value.trim(), item=cItem.value.trim(), amount=cAmount.value.trim(), memo=cMemo.value.trim();
   if(!company && !item && !amount && !memo) return;
-  if(cardEditId){ const c=state.cards.find(x=>x.id===cardEditId); if(c){ c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; c.updated=Date.now(); } }
-  else { const c={id:uid(), company, item, amount, memo, color:cardColor, updated:Date.now()}; state.cards.push(c); }
+  if(cardEditId){ const c=state.cards.find(x=>x.id===cardEditId); if(c){
+      const changed = (c.item||"")!==item || (c.amount||"")!==amount || (c.memo||"")!==memo;
+      if(changed && (c.item||c.amount||c.memo)){
+        c.history = c.history || [];
+        c.history.unshift({date:c.updated||null, item:c.item||"", amount:c.amount||"", memo:c.memo||""});
+      }
+      c.company=company; c.item=item; c.amount=amount; c.memo=memo; c.color=cardColor; c.updated=Date.now();
+    } }
+  else { const c={id:uid(), company, item, amount, memo, color:cardColor, updated:Date.now(), history:[]}; state.cards.push(c); }
   save(); renderCards(); closeCardDlg();
 });
 
@@ -848,7 +904,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="15";
+const APP_VERSION="16";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
