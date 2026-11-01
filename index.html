@@ -99,6 +99,10 @@
     color:var(--gray); font-size:10px; padding:0;}
   .tab svg{width:23px;height:23px;}
   .tab.on{color:var(--blue);}
+  .tabbar{touch-action:none;}
+  .tab{ -webkit-touch-callout:none; user-select:none; }
+  .tab.tab-dragging{position:relative; z-index:1; background:#eaf3ff; border-radius:10px; opacity:.85; cursor:grabbing;}
+
 
   .folderview{position:fixed; inset:0; z-index:30; background:var(--bg); display:none; flex-direction:column;
     padding-top:env(safe-area-inset-top); padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom));}
@@ -207,7 +211,7 @@
   <div class="cardstack" id="cardStack"></div>
 </section>
 
-<nav class="tabbar">
+<nav class="tabbar" aria-label="長押しして左右に移動するとタブを並び替え">
   <button class="tab on" data-tab="counter">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h6M7 5v6"/><path d="M14 17h6"/><path d="M5 19l4-4M9 19l-4-4"/></svg>
     カウンター
@@ -224,11 +228,11 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg>
     サブスク
   </button>
-  <a class="tab" href="https://stylesince2000-hash.github.io/gardens-timecard/" target="_blank" rel="noopener" aria-label="iPad用タイムカードを開く">
+  <a class="tab" data-tab-key="timecard" draggable="false" href="https://stylesince2000-hash.github.io/gardens-timecard/" target="_blank" rel="noopener" aria-label="iPad用タイムカードを開く">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2" stroke-linecap="round"/></svg>
     勤怠
   </a>
-  <a class="tab" href="http://192.168.1.49/regi/" target="_blank" rel="noopener" aria-label="レジ締めを開く（店舗Wi-Fi専用）">
+  <a class="tab" data-tab-key="register" draggable="false" href="http://192.168.1.49/regi/" target="_blank" rel="noopener" aria-label="レジ締めを開く（店舗Wi-Fi専用）">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2m4 0h2m-8 4h2m4 0h2m-8 4h2m4 0h2" stroke-linecap="round"/></svg>
     レジ締め
   </a>
@@ -440,6 +444,72 @@ document.querySelectorAll(".tab[data-tab]").forEach(t=>{
     document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", p.id==="tab-"+name));
   });
 });
+
+/* Tab order is a device preference, separate from business data/cloud sync. */
+(function initTabReorder(){
+  const bar=document.querySelector(".tabbar"), key="gardensTools_tabOrder_v1";
+  const tabs=()=>[...bar.querySelectorAll(".tab")];
+  const id=t=>t.dataset.tabKey||t.dataset.tab;
+  function applyOrder(order){
+    if(!Array.isArray(order)) return;
+    const remaining=new Map(tabs().map(t=>[id(t),t]));
+    order.forEach(k=>{ if(remaining.has(k)){ bar.appendChild(remaining.get(k)); remaining.delete(k); } });
+    remaining.forEach(t=>bar.appendChild(t));
+  }
+  try{ applyOrder(JSON.parse(localStorage.getItem(key))); }catch(e){}
+  let drag=null, blockClickUntil=0;
+  function finish(cancel=false){
+    if(!drag) return;
+    const d=drag; drag=null; clearTimeout(d.timer);
+    d.tab.classList.remove("tab-dragging"); d.tab.style.transform="";
+    if(d.held){
+      blockClickUntil=Date.now()+700;
+      if(cancel) applyOrder(d.order);
+      else try{ localStorage.setItem(key,JSON.stringify(tabs().map(id))); }catch(e){}
+    }
+    if(bar.hasPointerCapture(d.pointer)) bar.releasePointerCapture(d.pointer);
+  }
+  bar.addEventListener("click", e=>{
+    if(Date.now()<blockClickUntil){ e.preventDefault(); e.stopImmediatePropagation(); }
+  },true);
+  bar.addEventListener("contextmenu", e=>e.preventDefault());
+  bar.addEventListener("dragstart", e=>e.preventDefault());
+  bar.addEventListener("pointerdown", e=>{
+    if(drag){ if(e.pointerId!==drag.pointer) finish(true); return; }
+    if(!e.isPrimary || e.button!==0) return;
+    const tab=e.target.closest(".tab"); if(!tab) return;
+    // A deliberate new tap should work immediately after dropping.
+    blockClickUntil=0;
+    const rect=tab.getBoundingClientRect();
+    drag={tab,pointer:e.pointerId,x:e.clientX,y:e.clientY,offset:e.clientX-rect.left,held:false,order:tabs().map(id)};
+    drag.timer=setTimeout(()=>{
+      if(!drag) return;
+      drag.held=true; tab.classList.add("tab-dragging");
+      bar.setPointerCapture(drag.pointer);
+    },340);
+  });
+  bar.addEventListener("pointermove", e=>{
+    if(!drag || e.pointerId!==drag.pointer) return;
+    const d=drag;
+    if(!d.held){
+      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>8){ blockClickUntil=Date.now()+700; finish(true); }
+      return;
+    }
+    e.preventDefault();
+    d.tab.style.transform="";
+    const others=tabs().filter(t=>t!==d.tab);
+    const next=others.find(t=>{ const r=t.getBoundingClientRect(); return e.clientX<r.left+r.width/2; });
+    bar.insertBefore(d.tab,next||null);
+    const r=d.tab.getBoundingClientRect(), br=bar.getBoundingClientRect();
+    const left=Math.max(br.left,Math.min(br.right-r.width,e.clientX-d.offset));
+    d.tab.style.transform="translateX("+(left-r.left)+"px)";
+  });
+  window.addEventListener("pointerup",e=>{ if(drag && e.pointerId===drag.pointer) finish(); });
+  window.addEventListener("pointercancel",e=>{ if(drag && e.pointerId===drag.pointer) finish(true); });
+  bar.addEventListener("lostpointercapture",()=>finish(true));
+  window.addEventListener("blur",()=>finish(true));
+  document.addEventListener("visibilitychange",()=>{ if(document.hidden) finish(true); });
+})();
 
 /* ---------- counter ---------- */
 const ctNum = document.getElementById("ctNum");
@@ -1057,7 +1127,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="23";
+const APP_VERSION="24";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
