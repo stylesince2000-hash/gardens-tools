@@ -94,7 +94,7 @@
     padding-bottom:max(8px, env(safe-area-inset-bottom));
     background:#ffffff; box-shadow:0 -0.5px 0 rgba(0,0,0,.14);
     border-top:1px solid rgba(0,0,0,.08); display:flex;}
-  .tab{flex:1; border:none;background:none;cursor:pointer;
+  .tab{flex:1; min-width:0; text-decoration:none; white-space:nowrap; font-family:inherit; border:none;background:none;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     color:var(--gray); font-size:10px; padding:0;}
   .tab svg{width:23px;height:23px;}
@@ -224,6 +224,14 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg>
     サブスク
   </button>
+  <a class="tab" href="https://stylesince2000-hash.github.io/gardens-timecard/" target="_blank" rel="noopener" aria-label="iPad用タイムカードを開く">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2" stroke-linecap="round"/></svg>
+    勤怠
+  </a>
+  <a class="tab" href="http://192.168.1.49/regi/" target="_blank" rel="noopener" aria-label="レジ締めを開く（店舗Wi-Fi専用）">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2m4 0h2m-8 4h2m4 0h2m-8 4h2m4 0h2" stroke-linecap="round"/></svg>
+    レジ締め
+  </a>
 </nav>
 
 <section id="folderView" class="folderview">
@@ -424,7 +432,7 @@ function findLinkAnywhere(id){
 }
 
 /* ---------- tabs ---------- */
-document.querySelectorAll(".tab").forEach(t=>{
+document.querySelectorAll(".tab[data-tab]").forEach(t=>{
   t.addEventListener("click", ()=>{
     closeFolder(); closeHist();
     const name = t.dataset.tab;
@@ -1049,7 +1057,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="22";
+const APP_VERSION="23";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
