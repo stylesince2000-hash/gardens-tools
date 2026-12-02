@@ -134,8 +134,7 @@
   .hist-main{font-size:17px; color:var(--ink); margin-top:2px;}
   .hist-memo{font-size:14px; color:var(--gray); margin-top:3px; white-space:pre-wrap; word-break:break-word;}
   .dlg-label{display:block; font-size:13px; color:var(--gray); margin:2px 2px 5px;}
-  .imgrow{display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
-  .imgbtn.cam{background:var(--blue); color:#fff; font-weight:600;}
+  .imgrow{display:flex; align-items:center; gap:10px; margin-bottom:12px;}
   .imgprev{width:56px; height:56px; border-radius:8px; object-fit:cover; background:var(--bg); display:none;}
   .imgprev.show{display:block;}
   .imgbtn{border:none; border-radius:8px; padding:9px 13px; font-size:14px; background:var(--bg); color:var(--blue); cursor:pointer;}
@@ -296,10 +295,8 @@
     <label class="dlg-label">商品画像</label>
     <div class="imgrow">
       <img id="cImgPreview" class="imgprev" alt="">
-      <button type="button" class="imgbtn cam" id="cImgCam">写真を撮る</button>
-      <button type="button" class="imgbtn" id="cImgPick">ライブラリから選ぶ</button>
+      <button type="button" class="imgbtn" id="cImgPick">画像を選ぶ</button>
       <button type="button" class="imgbtn del" id="cImgClear">削除</button>
-      <input type="file" id="cImgCamFile" accept="image/*" capture="environment" hidden>
       <input type="file" id="cImgFile" accept="image/*" hidden>
     </div>
     <div class="swatches" id="cSwatches"></div>
@@ -331,10 +328,8 @@
     <label class="dlg-label">商品画像</label>
     <div class="imgrow">
       <img id="hImgPreview" class="imgprev" alt="">
-      <button type="button" class="imgbtn cam" id="hImgCam">写真を撮る</button>
-      <button type="button" class="imgbtn" id="hImgPick">ライブラリから選ぶ</button>
+      <button type="button" class="imgbtn" id="hImgPick">画像を選ぶ</button>
       <button type="button" class="imgbtn del" id="hImgClear">削除</button>
-      <input type="file" id="hImgCamFile" accept="image/*" capture="environment" hidden>
       <input type="file" id="hImgFile" accept="image/*" hidden>
     </div>
     <div class="dlg-btns">
@@ -1002,18 +997,15 @@ function showImgPrev(prevEl, data){ if(data){ prevEl.src=data; prevEl.classList.
 const lightbox=document.getElementById("lightbox"), lightboxImg=document.getElementById("lightboxImg");
 function openLightbox(src){ if(!src) return; lightboxImg.src=src; lightbox.classList.add("show"); }
 lightbox.addEventListener("click", ()=>{ lightbox.classList.remove("show"); lightboxImg.src=""; });
-function setupImg(pairs, clearBtn, prevEl, onChange){
-  pairs.forEach(([btn, fileEl])=>{
-    btn.addEventListener("click", ()=>fileEl.click());
-    fileEl.addEventListener("change", ()=>{ const f=fileEl.files&&fileEl.files[0]; if(!f) return;
-      resizeImage(f,640,0.6).then(url=>{ onChange(url); showImgPrev(prevEl,url); }).catch(()=>{}); fileEl.value=""; });
-  });
+function setupImg(fileEl, pickBtn, clearBtn, prevEl, onChange){
+  pickBtn.addEventListener("click", ()=>fileEl.click());
+  fileEl.addEventListener("change", ()=>{ const f=fileEl.files&&fileEl.files[0]; if(!f) return;
+    resizeImage(f,640,0.6).then(url=>{ onChange(url); showImgPrev(prevEl,url); }).catch(()=>{}); fileEl.value=""; });
   clearBtn.addEventListener("click", ()=>{ onChange(null); showImgPrev(prevEl,null); });
 }
-const gid=id=>document.getElementById(id);
 let cImgData=null;
 const cImgPreview=document.getElementById("cImgPreview");
-setupImg([[gid("cImgCam"),gid("cImgCamFile")],[gid("cImgPick"),gid("cImgFile")]], gid("cImgClear"), cImgPreview, v=>cImgData=v);
+setupImg(document.getElementById("cImgFile"), document.getElementById("cImgPick"), document.getElementById("cImgClear"), cImgPreview, v=>cImgData=v);
 cImgPreview.style.cursor="zoom-in"; cImgPreview.addEventListener("click", ()=>openLightbox(cImgData));
 function openCardDlg(id){
   cardEditId=id||null;
@@ -1082,7 +1074,7 @@ document.getElementById("histAdd").addEventListener("click", ()=>openHistAdd(-1)
 const histAddMask=document.getElementById("histAddMask");
 let histEditIndex=-1, hImgData=null;
 const hImgPreview=document.getElementById("hImgPreview");
-setupImg([[gid("hImgCam"),gid("hImgCamFile")],[gid("hImgPick"),gid("hImgFile")]], gid("hImgClear"), hImgPreview, v=>hImgData=v);
+setupImg(document.getElementById("hImgFile"), document.getElementById("hImgPick"), document.getElementById("hImgClear"), hImgPreview, v=>hImgData=v);
 hImgPreview.style.cursor="zoom-in"; hImgPreview.addEventListener("click", ()=>openLightbox(hImgData));
 function openHistAdd(index){
   const c=histCard(); if(!c) return; c.history=c.history||[];
@@ -1139,7 +1131,7 @@ registerSW();
 
 /* auto-update: if the deployed version differs, reload once to fetch the latest.
    Beats iOS Home-Screen HTML caching without needing to remove/re-add the app. */
-const APP_VERSION="26";
+const APP_VERSION="27";
 fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{
   if(d && d.v && d.v!==APP_VERSION){
     const k="upd_"+d.v;
